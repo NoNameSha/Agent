@@ -9,7 +9,7 @@ from typing import Dict
 
 from .base import MemoryBackend
 
-NAMES = ("mem0", "langmem", "amem", "memtree", "memochat")
+NAMES = ("mem0", "langmem", "langmem_procedural", "amem", "memtree", "memochat")
 
 
 def _build(name: str) -> MemoryBackend:
@@ -19,6 +19,9 @@ def _build(name: str) -> MemoryBackend:
     if name == "langmem":
         from .langmem import LangMemBackend
         return LangMemBackend()
+    if name == "langmem_procedural":
+        from .langmem_procedural import LangMemProceduralBackend
+        return LangMemProceduralBackend()
     if name == "amem":
         from .amem import AMemBackend
         return AMemBackend()

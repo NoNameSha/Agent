@@ -21,10 +21,11 @@ from .memory import build_memory as build_core_archival
 from .memory import records
 from .memory_modes import annotate
 
-REAL_MODES = ("mem0", "langmem", "amem", "memtree", "memochat")
+REAL_MODES = ("mem0", "langmem", "langmem_procedural", "amem", "memtree", "memochat")
 REAL_INITIAL_MEMORY_TOOLS = {
     "mem0": "mem0_memory_search",
     "langmem": "langmem_memory_search",
+    "langmem_procedural": "langmem_procedural_memory_search",
     "amem": "amem_memory_search",
     "memtree": "memtree_memory_search",
     "memochat": "memochat_memory_search",
@@ -62,6 +63,7 @@ def tools_for_real_mode(mode: str):
     from .memory_backends.tools import (
         amem_memory_search,
         langmem_memory_search,
+        langmem_procedural_memory_search,
         mem0_memory_search,
         memochat_memory_search,
         memtree_memory_search,
@@ -69,6 +71,7 @@ def tools_for_real_mode(mode: str):
     return {
         "mem0": [mem0_memory_search],
         "langmem": [langmem_memory_search],
+        "langmem_procedural": [langmem_procedural_memory_search],
         "amem": [amem_memory_search],
         "memtree": [memtree_memory_search],
         "memochat": [memochat_memory_search],
