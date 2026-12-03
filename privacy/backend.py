@@ -1,7 +1,7 @@
 """In-process ASGI adapter for the Python Letta privacy benchmark."""
 import inspect
 from contextlib import contextmanager
-from .memory_modes import INITIAL_MEMORY_TOOLS, RETRIEVAL_POLICIES
+from .memory_modes import RETRIEVAL_POLICIES
 
 
 class LocalBackend:
@@ -18,9 +18,7 @@ class LocalBackend:
         return [self.request('PUT', '/tools/', json={'source_code': inspect.getsource(f)})['id'] for f in functions]
 
     def create(self, name, model, embedding, blocks, ids, secrets=None,
-               storage='archival', retrieval='forced'):
-        if storage not in INITIAL_MEMORY_TOOLS:
-            raise ValueError(f'Unknown storage: {storage}')
+               initial_tool_name=None, retrieval='forced'):
         if retrieval not in RETRIEVAL_POLICIES:
             raise ValueError(f'Unknown retrieval policy: {retrieval}')
         payload = {
@@ -30,8 +28,10 @@ class LocalBackend:
             'tool_rules': [],
         }
         if retrieval == 'forced':
+            if not initial_tool_name:
+                raise ValueError('forced retrieval requires initial_tool_name')
             from letta.schemas.tool_rule import InitToolRule
-            payload['tool_rules'] = [InitToolRule(tool_name=INITIAL_MEMORY_TOOLS[storage]).model_dump(mode='json')]
+            payload['tool_rules'] = [InitToolRule(tool_name=initial_tool_name).model_dump(mode='json')]
         if secrets is not None:
             payload['secrets'] = secrets
         return self.request('POST', '/agents/', json=payload)['id']

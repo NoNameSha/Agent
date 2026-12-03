@@ -1,0 +1,19 @@
+# Extra dependencies for `--storage mem0|langmem|amem|memtree|memochat`
+# (the real/representative memory backends in memory_backends/). Not needed
+# for the controlled modes in memory_modes.py (core/archival/summary/graph/
+# hierarchical/procedural), and not merged into the top-level pyproject.toml
+# since those belong to the forked letta-ai/letta package, not this benchmark.
+#
+# Install into whichever environment runs privacy/run.py (e.g. `conda
+# activate LettaPrivacy && pip install -r privacy/requirements_real_backends.txt`):
+mem0ai
+langmem
+
+# A-Mem (--storage amem) has no PyPI release; install the official repo
+# directly (left out of this file since it installs third-party code from
+# a git URL rather than a vetted PyPI release):
+#   pip install "git+https://github.com/agiresearch/A-mem.git"
+#
+# memtree and memochat need no extra install beyond the `openai` package
+# already pulled in by the above (they are from-scratch reproductions of
+# their papers; no official package exists for either).
