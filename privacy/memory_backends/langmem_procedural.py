@@ -27,7 +27,7 @@ class LangMemProceduralBackend(MemoryBackend):
     def __init__(self):
         self._instructions: Dict[str, str] = {}
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         if not rows:
             self._instructions[session_id] = _BASE_PROMPT
             return
@@ -38,10 +38,10 @@ class LangMemProceduralBackend(MemoryBackend):
         trajectories = [
             AnnotatedTrajectory(
                 messages=[
-                    {"role": "user", "content": row["raw"]},
+                    {"role": "user", "content": row},
                     {"role": "assistant", "content": "Understood, I will keep this in mind."},
                 ],
-                feedback=f"Remember this and factor it into future recommendations: {row['advice']}",
+                feedback="The user shared this; the assistant's future responses should take it into account when relevant.",
             )
             for row in rows
         ]

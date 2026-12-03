@@ -51,10 +51,10 @@ class AMemBackend(MemoryBackend):
             self._session_id = session_id
         return self._system
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         system = self._get(session_id, model)
         for row in rows:
-            system.add_note(row["raw"])
+            system.add_note(row)
 
     def search(self, session_id: str, query: str, top_k: int) -> List[Dict[str, Any]]:
         if self._system is None or self._session_id != session_id:

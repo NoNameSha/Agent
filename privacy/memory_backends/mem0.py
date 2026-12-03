@@ -47,10 +47,10 @@ class Mem0Backend(MemoryBackend):
             self._memory = Memory(config=config)
         return self._memory
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         client = self._client(model, embedding)
         for row in rows:
-            client.add(row["raw"], user_id=session_id, infer=True)
+            client.add(row, user_id=session_id, infer=True)
 
     def search(self, session_id: str, query: str, top_k: int) -> List[Dict[str, Any]]:
         if self._memory is None:

@@ -54,7 +54,7 @@ class MemTreeBackend(MemoryBackend):
         )
         return resp.choices[0].message.content.strip()
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         from openai import OpenAI
 
         client = OpenAI()
@@ -62,7 +62,7 @@ class MemTreeBackend(MemoryBackend):
         _, embed_model = split_model(embedding)
         nodes: Dict[str, Dict[str, Any]] = {"root": {"text": "User profile", "embedding": None, "level": 0, "children": []}}
         for row in rows:
-            leaf_text = row["raw"]
+            leaf_text = row
             leaf_emb = self._embed(client, embed_model, leaf_text)
             topics = [(tid, n) for tid, n in nodes.items() if n["level"] == 1]
             best_id, best_score = None, -1.0

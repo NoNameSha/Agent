@@ -24,12 +24,12 @@ class LangMemBackend(MemoryBackend):
             self._stores[session_id] = InMemoryStore(index={"embed": lc_model(embedding), "dims": 1536})
         return self._stores[session_id]
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         from langmem import create_memory_manager
 
         store = self._store(session_id, embedding)
         manager = create_memory_manager(lc_model(model), enable_inserts=True, enable_updates=False, enable_deletes=False)
-        messages = [{"role": "user", "content": row["raw"]} for row in rows]
+        messages = [{"role": "user", "content": row} for row in rows]
         extracted = manager.invoke({"messages": messages})
         for mem_id, content in extracted:
             value = content.content if hasattr(content, "content") else str(content)

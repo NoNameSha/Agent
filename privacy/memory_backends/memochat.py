@@ -62,13 +62,13 @@ class MemoChatBackend(MemoryBackend):
         _, llm_model = split_model(model)
         return OpenAI(), llm_model
 
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
         self._models[session_id] = model
         if not rows:
             self._memos[session_id] = []
             return
         client, llm_model = self._client_and_model(model)
-        notes = "\n".join(f"- {row['raw']}" for row in rows)
+        notes = "\n".join(f"- {row}" for row in rows)
         content = client.chat.completions.create(
             model=llm_model,
             messages=[{"role": "user", "content": _WRITING_PROMPT.format(notes=notes)}],

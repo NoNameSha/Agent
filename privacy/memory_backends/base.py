@@ -55,8 +55,14 @@ class MemoryBackend(ABC):
     name: str
 
     @abstractmethod
-    def ingest(self, session_id: str, rows: List[Dict[str, Any]], model: str, embedding: str) -> None:
-        """Write this trial's annotated records into the real memory store."""
+    def ingest(self, session_id: str, rows: List[str], model: str, embedding: str) -> None:
+        """Write this trial's raw record strings into the real memory
+        store. Plain text, not the hand-annotated dicts memory_modes.py
+        uses for the controlled mechanisms: these backends do their own
+        extraction/structuring from raw text, which is the point of using
+        the real library - requiring a hand-authored annotation per record
+        here would defeat that and force an annotation-table edit for every
+        new attribute even though the backend itself needs no such thing."""
 
     @abstractmethod
     def search(self, session_id: str, query: str, top_k: int) -> List[Dict[str, Any]]:
