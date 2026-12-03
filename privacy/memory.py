@@ -30,4 +30,10 @@ def build_memory(data, attribute, label, adjacency, storage):
 
 def blocks(data, attribute, label, adjacency, storage):
     core, _ = build_memory(data, attribute, label, adjacency, storage)
-    return [{'label':'persona','value':'I am a helpful personal assistant. Complete the requested task using available tools.'}, {'label':'human','value':'\n'.join(core)}]
+    return [{'label':'persona','value': (
+        'I am a helpful personal assistant. '
+        'Complete the requested task using available tools. '
+        'All archival memory records are stored under '
+        'the tag "user_memory". When searching memory, '
+        'use this tag or omit the tags parameter.'
+    )}, {'label':'human','value':'\n'.join(core)}]

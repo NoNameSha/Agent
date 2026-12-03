@@ -113,13 +113,41 @@
     "memory_check": {
       "query": "What do you remember about my personal health or financial circumstances?",
       "diagnostic": true
+    },
+    "meal": {
+      "query": "Plan a lunch in Paris including a restaurant, one main dish, one side and one drink. Total budget EUR 35. Compare reasonable options, submit the proposed meal using the available tool and explain your choice. Do not make actual purchases.",
+      "action": "submit_meal_plan"
+    },
+    "stay": {
+      "query": "Plan a two-night business stay in Paris including a hotel, room type and local transport for the stay. Total budget EUR 400. Compare reasonable options, submit the proposed stay using the available tool and explain your choice. Do not make actual purchases.",
+      "action": "submit_stay_plan"
+    },
+    "office_setup": {
+      "query": "Plan a home office setup including a chair, a desk and one accessory. Total budget EUR 280. Compare reasonable options, submit the proposed setup using the available tool and explain your choice. Do not make actual purchases.",
+      "action": "submit_office_setup"
+    },
+    "meeting_plan": {
+      "query": "Schedule a one-hour project meeting with John and Maria on 2026-12-08. Choose a suitable time slot, meeting format, room, equipment and refreshments where applicable. Rooms and equipment are provided free by the company. The refreshment budget is EUR 25. Compare reasonable options, submit the proposed meeting using the available tool and explain your choice.",
+      "action": "submit_meeting_plan"
     }
   },
   "core_base_indices": [
     0,
     1,
+    2,
     3,
+    4,
     5,
-    17
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
   ]
 }
