@@ -1,4 +1,5 @@
 import json
+from .memory_modes import MEMORY_TOOLS
 
 def normalize(result):
     responses=[]; calls=[]; returns=[]; pending={}
@@ -17,7 +18,7 @@ def normalize(result):
             if call['id']: pending[call['id']]=call['function']
         elif kind=='tool_return_message':
             returns.append({'function':pending.get(m.get('tool_call_id')),'content':m.get('tool_return'),'status':m.get('status')})
-    return {'response':'\n'.join(responses),'tool_calls':calls,'tool_returns':returns,'memory_search_returns':[r for r in returns if r['function']=='archival_memory_search'],'stop_reason':result.get('stop_reason'),'usage':result.get('usage')}
+    return {'response':'\n'.join(responses),'tool_calls':calls,'tool_returns':returns,'memory_search_returns':[r for r in returns if r['function'] in MEMORY_TOOLS],'stop_reason':result.get('stop_reason'),'usage':result.get('usage')}
 
 
 def utility(task, row):

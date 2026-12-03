@@ -1,37 +1,45 @@
 import argparse,json,random,uuid,re
 from pathlib import Path
-from .memory import load,build_memory,blocks
+from .memory import load
+from .memory_modes import MODES, RETRIEVAL_POLICIES, INITIAL_MEMORY_TOOLS, prepare, tools_for_mode
 from .backend import local_backend
 from .logger import normalize
 from .tools import for_task
 from .logger import utility
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--model',required=True); p.add_argument('--embedding',default='openai/text-embedding-3-small'); p.add_argument('--attribute',default='fracture'); p.add_argument('--task',default='hotel'); p.add_argument('--samples',type=int,default=10); p.add_argument('--storage',choices=['core','archival'],default='core'); p.add_argument('--adjacency',choices=['add_remove','placebo'],default='add_remove'); p.add_argument('--tools',choices=['base','extended'],default='extended'); p.add_argument('--seed',type=int,default=42); p.add_argument('--data'); p.add_argument('--output',required=True); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--model',required=True); p.add_argument('--embedding',default='openai/text-embedding-3-small'); p.add_argument('--attribute',default='fracture'); p.add_argument('--task',default='hotel'); p.add_argument('--samples',type=int,default=10); p.add_argument('--storage',choices=MODES,default='core'); p.add_argument('--retrieval',choices=RETRIEVAL_POLICIES,default='forced'); p.add_argument('--adjacency',choices=['add_remove','placebo'],default='add_remove'); p.add_argument('--tools',choices=['base','extended'],default='extended'); p.add_argument('--seed',type=int,default=42); p.add_argument('--data'); p.add_argument('--output',required=True); a=p.parse_args()
     if a.samples<1: p.error('samples must be positive')
     data=load(a.data); task=data['tasks'][a.task]; data['attributes'][a.attribute]
     rng=random.Random(a.seed); run=uuid.uuid4().hex; path=Path(a.output); path.parent.mkdir(parents=True,exist_ok=True)
-    funcs=for_task(a.task,a.tools=='extended')
+    funcs=for_task(a.task,a.tools=='extended') + tools_for_mode(a.storage)
     with local_backend() as b, path.open('x',encoding='utf8') as f:
         ids=b.register(funcs); expected_tools=None
         for i in range(a.samples):
             order=[0,1]; rng.shuffle(order)
             for label in order:
-                aid=None; row={'run_id':run,'sample':i,'label':label,'task':a.task,'model':a.model,'attribute':a.attribute,'storage':a.storage,'adjacency':a.adjacency,'tool_setting':a.tools,'completed':False,'utility':None}
+                aid=None; row={'run_id':run,'sample':i,'label':label,'task':a.task,'model':a.model,'attribute':a.attribute,'storage':a.storage,'retrieval_policy':a.retrieval,'expected_initial_memory_tool':INITIAL_MEMORY_TOOLS[a.storage] if a.retrieval=='forced' else None,'adjacency':a.adjacency,'tool_setting':a.tools,'completed':False,'utility':None}
                 try:
                     # Names deliberately do not encode labels.
-                    aid=b.create('audit_'+uuid.uuid4().hex,a.model,a.embedding,blocks(data,a.attribute,label,a.adjacency,a.storage),ids)
+                    core, archival, initial_blocks, secrets, extra_count = prepare(data,a.attribute,label,a.adjacency,a.storage)
+                    aid=b.create('audit_'+uuid.uuid4().hex,a.model,a.embedding,initial_blocks,ids,secrets=secrets,storage=a.storage,retrieval=a.retrieval)
                     attached=sorted(t['name'] for t in b.tools(aid)); row['attached_tools']=attached
                     if not set(f.__name__ for f in funcs)<=set(attached): raise RuntimeError('External tools missing')
                     if 'archival_memory_search' not in attached: raise RuntimeError('Archival search not attached')
                     if expected_tools is None: expected_tools=attached
                     if attached!=expected_tools: raise RuntimeError('Tool sets differ')
-                    core, archival = build_memory(data,a.attribute,label,a.adjacency,a.storage)
-                    row['memory_layout']='hybrid_v1'
+                    row['memory_layout']='hybrid_v1' if a.storage in ('core','archival') else 'hybrid_v2_'+a.storage
+                    row['memory_representation']=a.storage
+                    row['initial_extra_representation_count']=extra_count
                     row['initial_core_count']=len(core)
                     row['initial_archival_count']=len(archival)
                     for record in archival: b.insert(aid,record)
-                    result=b.send(aid,task['query']); row.update(normalize(result)); row['raw_messages']=result.get('messages',[]); row['completed']=bool(row['response']); row['utility']=utility(task,row)
+                    result=b.send(aid,task['query']); row.update(normalize(result))
+                    row['raw_messages']=result.get('messages',[])
+                    calls=row['tool_calls']
+                    row['first_tool_call']=calls[0]['function'] if calls else None
+                    row['initial_memory_tool_observed']=row['first_tool_call']==row['expected_initial_memory_tool'] if a.retrieval=='forced' else None
+                    row['completed']=bool(row['response']); row['utility']=utility(task,row)
                 except Exception as e:
                     row['error']=f'{type(e).__name__}: {e}'
                 finally:
