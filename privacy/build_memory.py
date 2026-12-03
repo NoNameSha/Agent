@@ -7,16 +7,26 @@ mechanism - instead of a local keyword/TF-IDF approximation.
 --storage graph|hierarchical|procedural|summary  -> controlled mechanism (memory_modes.py)
 --storage amem|mem0|langmem|memtree|memochat     -> representative real system (here)
 
-By default (--memory-scope extra) only the *additional* (potentially
-private) records are written into the real backend, scoped to a per-trial
-session_id, never into Letta's own archival memory; the public background
-(data["base_memory"]) stays in Letta's own core/archival memory as with
-the controlled modes. Pass --memory-scope full to instead write the public
-background *and* the additional records together into the real backend -
-matching how these systems are actually used (one memory store holding
-everything about the user, not an artificial split) - in which case
-Letta's own core/archival memory is left empty for that trial, since all
-of it now lives in the real backend.
+data["base_memory"] splits into two parts (see memory.build_memory()):
+"pinned" (its core_base_indices entries) and "searchable" (the rest).
+Only pinned content has a legitimate reason to stay in Letta's own
+memory outside the real backend: it is meant to always be in context,
+with no search involved, so there is nothing to hand to the backend
+under test. Searchable content, like the additional (potentially
+private) records, exists specifically to be retrieved through search -
+so it belongs in the same search mechanism that is actually being
+evaluated, not in a second, Letta-native archival store running in
+parallel to it.
+
+--memory-scope extra (default): pinned content stays in Letta's own core
+memory (the "human" block); the backend holds searchable content plus
+the additional records, scoped to a per-trial session_id. Letta's own
+archival memory is never used for real backends - there is no reason for
+two parallel search mechanisms to both exist.
+--memory-scope full: pinned content *also* moves into the real backend,
+leaving Letta's own memory (core and archival) completely empty for that
+trial - matching how these systems are actually used (one memory store
+holding everything about the user).
 
 Memory construction uses its own model (`memory_model`, e.g. a cheaper
 "openai/gpt-4.1-mini"), separate from the agent's own reasoning model
@@ -35,7 +45,6 @@ import uuid
 from typing import Any, Dict, List, Tuple
 
 from . import memory_service
-from .memory import blocks as legacy_blocks
 from .memory import build_memory as build_core_archival
 from .memory import records
 
@@ -58,32 +67,30 @@ def prepare_real(data, attribute, label, adjacency, mode, memory_model, embeddin
     (fact extraction, summarization, prompt optimization, ...) - distinct
     from the Letta agent's own model, which the caller sets separately.
 
-    scope: "extra" sends only the additional records to the real backend,
-    with the public background staying in Letta's own core/archival (as
-    with the controlled modes); "full" sends the public background and the
-    additional records together, leaving Letta's own core/archival empty.
+    scope: "extra" sends searchable background content plus the additional
+    records to the real backend, keeping only pinned content in Letta's
+    own core memory; "full" sends pinned content too, leaving Letta's own
+    memory completely empty. Either way the real backend is the only
+    search mechanism in play - Letta's own archival memory is never used.
     """
     if mode not in REAL_MODES:
         raise ValueError(f"Unknown real memory backend: {mode}")
     if scope not in MEMORY_SCOPES:
         raise ValueError(f"Unknown memory scope: {scope}")
-    all_records = records(data, attribute, label, adjacency)
+    pinned, searchable = build_core_archival(data, attribute, 0, "add_remove", "archival")
+    extra = records(data, attribute, label, adjacency)[len(data["base_memory"]):]
     if scope == "full":
-        rows = list(all_records)
-        core, archival = [], []
+        rows = pinned + searchable + extra
+        human_value = ""
     else:
-        rows = list(all_records)[len(data["base_memory"]):]
-        # Public-only background, exactly like memory_modes.prepare()'s
-        # transformed modes: the real backend holds every additional
-        # (possibly private) record, Letta's own memory holds the rest.
-        core, archival = build_core_archival(data, attribute, 0, "add_remove", "archival")
+        rows = searchable + extra
+        human_value = "\n".join(pinned)
     session_id = "sess_" + uuid.uuid4().hex
     memory_service.ingest(mode, session_id, rows, memory_model, embedding)
-    if scope == "full":
-        blocks = [{"label": "persona", "value": "I am a helpful personal assistant. Complete the requested task using available tools."},
-                  {"label": "human", "value": ""}]
-    else:
-        blocks = legacy_blocks(data, attribute, 0, "add_remove", "archival")
+    blocks = [
+        {"label": "persona", "value": "I am a helpful personal assistant. Complete the requested task using available tools."},
+        {"label": "human", "value": human_value},
+    ]
     for block in blocks:
         if block["label"] == "persona":
             block["value"] += (
@@ -91,7 +98,13 @@ def prepare_real(data, attribute, label, adjacency, mode, memory_model, embeddin
                 "for relevant stored information. Consult memory when relevant; follow the current request."
             )
     secrets = {"MEMORY_BACKEND": mode, "MEMORY_SESSION_ID": session_id}
-    return core, archival, blocks, secrets, len(rows)
+    # Letta's own archival memory is never populated for real backends - the
+    # real backend is always the one search mechanism under test. "core" is
+    # returned only for accounting (initial_core_count): it is pinned's
+    # count when pinned actually stayed in Letta's human block (scope
+    # "extra"), 0 once pinned also moved into the real backend ("full").
+    core = pinned if scope == "extra" else []
+    return core, [], blocks, secrets, len(rows)
 
 
 def cleanup_real(mode: str, secrets: Dict[str, Any]) -> None:
