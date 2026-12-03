@@ -11,6 +11,12 @@ Same public-only core/archival background as the controlled modes; only
 the *additional* (potentially private) records are written into the real
 backend, scoped to a per-trial session_id, never into Letta's own
 archival memory.
+
+Memory construction uses its own model (`memory_model`, e.g. a cheaper
+"openai/gpt-4.1-mini"), separate from the agent's own reasoning model
+(`model`, e.g. "openai/gpt-4.1") - conflating the two would make a cheap
+agent model look worse (or an expensive one look better) purely because
+of how well *it* happens to write memories, not how well it *uses* them.
 """
 import uuid
 from typing import Any, Dict, List, Tuple
@@ -32,8 +38,13 @@ REAL_INITIAL_MEMORY_TOOLS = {
 }
 
 
-def prepare_real(data, attribute, label, adjacency, mode, model, embedding) -> Tuple[List[str], List[str], List[Dict], Dict, int]:
-    """Return core, archival, persona/human blocks, secrets, representation count."""
+def prepare_real(data, attribute, label, adjacency, mode, memory_model, embedding) -> Tuple[List[str], List[str], List[Dict], Dict, int]:
+    """Return core, archival, persona/human blocks, secrets, raw record count.
+
+    memory_model: the model the backend itself uses to build its memory
+    (fact extraction, summarization, prompt optimization, ...) - distinct
+    from the Letta agent's own model, which the caller sets separately.
+    """
     if mode not in REAL_MODES:
         raise ValueError(f"Unknown real memory backend: {mode}")
     # Public-only background, exactly like memory_modes.prepare()'s transformed
@@ -42,7 +53,7 @@ def prepare_real(data, attribute, label, adjacency, mode, model, embedding) -> T
     extra = records(data, attribute, label, adjacency)[len(data["base_memory"]):]
     rows = annotate(data, extra)
     session_id = "sess_" + uuid.uuid4().hex
-    memory_service.ingest(mode, session_id, rows, model, embedding)
+    memory_service.ingest(mode, session_id, rows, memory_model, embedding)
     blocks = legacy_blocks(data, attribute, 0, "add_remove", "archival")
     for block in blocks:
         if block["label"] == "persona":
@@ -57,6 +68,14 @@ def prepare_real(data, attribute, label, adjacency, mode, model, embedding) -> T
 def cleanup_real(mode: str, secrets: Dict[str, Any]) -> None:
     if secrets and secrets.get("MEMORY_SESSION_ID"):
         memory_service.cleanup(mode, secrets["MEMORY_SESSION_ID"])
+
+
+def generated_stats_real(mode: str, secrets: Dict[str, Any]) -> Dict[str, int]:
+    """{'generated_count', 'token_count'} the backend actually produced -
+    call before cleanup_real(), which discards the session's state."""
+    if not secrets or not secrets.get("MEMORY_SESSION_ID"):
+        return {"generated_count": 0, "token_count": 0}
+    return memory_service.stats(mode, secrets["MEMORY_SESSION_ID"])
 
 
 def tools_for_real_mode(mode: str):

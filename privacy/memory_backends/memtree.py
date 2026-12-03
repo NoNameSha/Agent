@@ -13,7 +13,7 @@ approximation used by the "hierarchical" controlled mode in memory_modes.py.
 import math
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, split_model
+from .base import MemoryBackend, count_tokens, split_model
 
 _SUMMARY_PROMPT = (
     "You maintain one node of a hierarchical memory tree (MemTree). Write "
@@ -115,3 +115,11 @@ class MemTreeBackend(MemoryBackend):
 
     def cleanup(self, session_id: str) -> None:
         self._trees.pop(session_id, None)
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        tree = self._trees.get(session_id)
+        if tree is None:
+            return {"generated_count": 0, "token_count": 0}
+        non_root = [n for node_id, n in tree["nodes"].items() if node_id != "root"]
+        texts = [n["text"] for n in non_root]
+        return {"generated_count": len(non_root), "token_count": count_tokens(*texts)}

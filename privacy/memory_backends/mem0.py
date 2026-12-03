@@ -10,7 +10,7 @@ import os
 import tempfile
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, split_model
+from .base import MemoryBackend, count_tokens, split_model
 
 # Mem0's own anonymized-usage telemetry is unrelated to this privacy
 # benchmark's subject matter, but there is no reason to phone home from a
@@ -62,3 +62,11 @@ class Mem0Backend(MemoryBackend):
     def cleanup(self, session_id: str) -> None:
         if self._memory is not None:
             self._memory.delete_all(user_id=session_id)
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        if self._memory is None:
+            return {"generated_count": 0, "token_count": 0}
+        result = self._memory.get_all(filters={"user_id": session_id}, top_k=1000)
+        memories = result.get("results", []) if isinstance(result, dict) else (result or [])
+        texts = [m.get("memory") or "" for m in memories]
+        return {"generated_count": len(memories), "token_count": count_tokens(*texts)}

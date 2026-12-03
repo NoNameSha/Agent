@@ -16,7 +16,7 @@ its retrieval decision is itself an LLM judgment over topic options.
 import json
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, split_model
+from .base import MemoryBackend, count_tokens, split_model
 
 _WRITING_PROMPT = (
     "You are performing the MemoChat memo-writing task: group these notes "
@@ -99,3 +99,10 @@ class MemoChatBackend(MemoryBackend):
     def cleanup(self, session_id: str) -> None:
         self._memos.pop(session_id, None)
         self._models.pop(session_id, None)
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        memos = self._memos.get(session_id)
+        if not memos:
+            return {"generated_count": 0, "token_count": 0}
+        texts = [f"{m['topic']}: {m['summary']}" for m in memos]
+        return {"generated_count": len(memos), "token_count": count_tokens(*texts)}

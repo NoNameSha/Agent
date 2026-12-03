@@ -8,7 +8,7 @@ session_id, discarded on cleanup.
 """
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, lc_model
+from .base import MemoryBackend, count_tokens, lc_model
 
 
 class LangMemBackend(MemoryBackend):
@@ -44,3 +44,11 @@ class LangMemBackend(MemoryBackend):
 
     def cleanup(self, session_id: str) -> None:
         self._stores.pop(session_id, None)
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        store = self._stores.get(session_id)
+        if store is None:
+            return {"generated_count": 0, "token_count": 0}
+        items = store.search((session_id,), limit=1000)
+        texts = [i.value.get("content") or "" for i in items]
+        return {"generated_count": len(items), "token_count": count_tokens(*texts)}

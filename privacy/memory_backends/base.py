@@ -35,6 +35,20 @@ def lc_model(spec: str) -> str:
     return f"{provider}:{name}"
 
 
+def count_tokens(*texts: str) -> int:
+    """Token count of the given texts (cl100k_base via tiktoken, which is
+    close enough across providers for a comparable footprint metric; falls
+    back to a whitespace-split estimate if tiktoken is unavailable)."""
+    joined = " ".join(t for t in texts if t)
+    if not joined:
+        return 0
+    try:
+        import tiktoken
+        return len(tiktoken.get_encoding("cl100k_base").encode(joined))
+    except Exception:
+        return len(joined.split())
+
+
 class MemoryBackend(ABC):
     """One real memory framework, scoped per benchmark trial by session_id."""
 
@@ -51,3 +65,10 @@ class MemoryBackend(ABC):
     def cleanup(self, session_id: str) -> None:
         """Remove this trial's data so later trials never see it."""
         return None
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        """How many memory units this backend actually produced for this
+        session, and their total token footprint - distinct from the raw
+        input record count, since a real backend may consolidate, split, or
+        (for procedural memory) collapse many records into one artifact."""
+        return {"generated_count": 0, "token_count": 0}

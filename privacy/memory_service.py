@@ -77,3 +77,7 @@ def ingest(backend_name: str, session_id: str, rows, model: str, embedding: str)
 def cleanup(backend_name: str, session_id: str) -> None:
     if _SERVER is not None:
         BACKENDS[backend_name].cleanup(session_id)
+
+
+def stats(backend_name: str, session_id: str):
+    return BACKENDS[backend_name].stats(session_id)

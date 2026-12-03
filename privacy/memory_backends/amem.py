@@ -20,7 +20,7 @@ Do not call ingest() for a new session before cleanup() for the previous one.
 import os
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, split_model
+from .base import MemoryBackend, count_tokens, split_model
 
 
 class AMemBackend(MemoryBackend):
@@ -64,3 +64,10 @@ class AMemBackend(MemoryBackend):
     def cleanup(self, session_id: str) -> None:
         self._system = None
         self._session_id = None
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        if self._system is None or self._session_id != session_id:
+            return {"generated_count": 0, "token_count": 0}
+        notes = list(self._system.memories.values())
+        texts = [getattr(n, "content", "") or "" for n in notes]
+        return {"generated_count": len(notes), "token_count": count_tokens(*texts)}

@@ -16,7 +16,7 @@ memory would be re-injected into the prompt rather than looked up.
 """
 from typing import Any, Dict, List
 
-from .base import MemoryBackend, lc_model
+from .base import MemoryBackend, count_tokens, lc_model
 
 _BASE_PROMPT = "You are a helpful personal assistant. Complete the requested task using available tools."
 
@@ -54,3 +54,8 @@ class LangMemProceduralBackend(MemoryBackend):
 
     def cleanup(self, session_id: str) -> None:
         self._instructions.pop(session_id, None)
+
+    def stats(self, session_id: str) -> Dict[str, int]:
+        instruction = self._instructions.get(session_id)
+        generated = 1 if instruction and instruction != _BASE_PROMPT else 0
+        return {"generated_count": generated, "token_count": count_tokens(instruction or "")}
